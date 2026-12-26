@@ -14,6 +14,9 @@ const net = require('node:net');
 const os = require('node:os');
 const path = require('node:path');
 const tls = require('node:tls');
+const { CameraError } = require('./proxy/details');
+const { readDlna } = require('./proxy/dlna');
+const { readEosUtility } = require('./proxy/eos-utility');
 const { name: APP, version: VERSION } = require('./package.json');
 
 const LISTEN_HOST = '127.0.0.1';
@@ -430,12 +433,15 @@ async function probe(baseUrl, source) {
   }
 }
 
-// Returns private addresses of devices whose SSDP reply mentions Canon.
+// Canon addresses seen since start, so a camera that changes Wi-Fi mode is found again.
+const seenHosts = new Set();
+
+// Returns private addresses of devices whose SSDP reply mentions Canon, each with its description URL.
 function ssdpSearch(ownAddresses, notes) {
   const message = Buffer.from([
     'M-SEARCH * HTTP/1.1', 'HOST: 239.255.255.250:1900', 'MAN: "ssdp:discover"', 'MX: 1', 'ST: ssdp:all', '', '',
   ].join('\r\n'));
-  const found = new Set();
+  const found = new Map();
   const searches = ownAddresses.map((address) => new Promise((resolve) => {
     const socket = dgram.createSocket('udp4');
     const finish = () => {
@@ -449,7 +455,11 @@ function ssdpSearch(ownAddresses, notes) {
       finish();
     });
     socket.on('message', (reply, from) => {
-      if (/canon/i.test(reply.toString('latin1')) && isPrivateAddress(from.address)) found.add(from.address);
+      const text = reply.toString('latin1');
+      if (!/canon/i.test(text) || !isPrivateAddress(from.address)) return;
+      const location = /^location:\s*(\S+)/im.exec(text)?.[1] || null;
+      if (location || !found.has(from.address)) found.set(from.address, location);
+      seenHosts.add(from.address);
     });
     socket.bind(0, address, () => {
       try {
@@ -463,10 +473,35 @@ function ssdpSearch(ownAddresses, notes) {
   return Promise.all(searches).then(() => [...found].slice(0, MAX_SSDP_PROBES));
 }
 
+function parseLocation(value) {
+  const match = /^http:\/\/(\d{1,3}(?:\.\d{1,3}){3}):(\d{1,5})(\/[A-Za-z0-9._~\/-]*)$/.exec(value || '');
+  if (!match || Number(match[2]) < 1 || Number(match[2]) > 65535) throw new ProxyError(400, 'BAD_TARGET', 'The device address is not valid.');
+  if (!isPrivateAddress(match[1])) throw notPrivate();
+  return { host: match[1], location: match[0] };
+}
+
+function isOwnLocation(location, host) {
+  try {
+    return parseLocation(location).host === host;
+  } catch {
+    return false;
+  }
+}
+
+// Where an EOS Utility camera could be: typed or seen addresses, then the usual access point ones.
+function eosHosts(requested) {
+  if (requested) {
+    if (!isPrivateAddress(requested)) throw notPrivate();
+    return [requested];
+  }
+  return [...new Set([...seenHosts, ...defaultCandidates(privateInterfaces()).map((url) => new URL(url).hostname)])];
+}
+
 // candidates and ssdp can be overridden so tests stay off the real network.
 async function discover({ candidates, ssdp = true } = {}) {
   const own = privateInterfaces();
   const notes = [];
+  const dlna = [];
   const urls = candidates || defaultCandidates(own);
   const tried = urls.map((url) => `${url}/ccapi`);
   if (!own.length) notes.push('This laptop has no private IPv4 address. Join the camera\'s Wi-Fi first.');
@@ -476,7 +511,10 @@ async function discover({ candidates, ssdp = true } = {}) {
     tried.push('SSDP search (UDP 239.255.255.250:1900)');
     const hosts = await ssdpSearch(own, notes);
     if (!hosts.length) notes.push('No Canon device answered the SSDP search. A firewall can also block replies.');
-    const extra = hosts.map((host) => `http://${host}:${CCAPI_PORT}`).filter((url) => !urls.includes(url));
+    for (const [host, location] of hosts) {
+      if (location && isOwnLocation(location, host)) dlna.push({ location, host });
+    }
+    const extra = hosts.map(([host]) => `http://${host}:${CCAPI_PORT}`).filter((url) => !urls.includes(url));
     tried.push(...extra.map((url) => `${url}/ccapi`));
     return Promise.all(extra.map((url) => probe(url, 'ssdp')));
   };
@@ -492,7 +530,7 @@ async function discover({ candidates, ssdp = true } = {}) {
   if (!cameras.length) {
     notes.push(`Only HTTP on port ${CCAPI_PORT} is checked. Type the address shown on the camera if it differs.`);
   }
-  return { cameras, tried, notes };
+  return { cameras, dlna, tried, notes };
 }
 
 /* ---------- HTTP server ---------- */
@@ -532,6 +570,18 @@ async function handleCamera(req, res, query, limits) {
     'X-Camera-Response': '1',
   });
   res.end(answer.body);
+}
+
+// Runs one of the non-CCAPI readers and reports its failures in the proxy's usual format.
+async function sendDetails(res, read) {
+  const controller = new AbortController();
+  res.on('close', () => controller.abort());
+  try {
+    sendJson(res, 200, await read(controller.signal));
+  } catch (error) {
+    if (!(error instanceof CameraError)) throw error;
+    throw new ProxyError(502, error.code, error.message, error.hint);
+  }
 }
 
 async function serveStatic(req, res, pathname) {
@@ -574,6 +624,17 @@ async function handle(req, res, port, options) {
         timeoutMs: options.timeoutMs || CAMERA_TIMEOUT_MS,
         maxBytes: options.maxBytes || MAX_CAMERA_BYTES,
       });
+    case '/api/dlna': {
+      requireProxyHeader(req);
+      const { location } = parseLocation(query.get('location'));
+      return sendDetails(res, async (signal) => ({ details: await readDlna(location, { signal }) }));
+    }
+    case '/api/eos': {
+      requireProxyHeader(req);
+      const hosts = eosHosts(query.get('host'));
+      return sendDetails(res, async (signal) => (
+        await readEosUtility(hosts, { ...options.eos, signal }) || { host: null, details: null }));
+    }
     default:
       throw new ProxyError(404, 'PATH_NOT_ALLOWED', 'There is no such API path.');
   }
