@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Read model, firmware, serial, battery and lens details from a Canon camera over Wi-Fi.">
+  <title>Canon Camera Details over Wi-Fi</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="top">
+    <h1>Canon Camera Details</h1>
+    <fieldset class="modes">
+      <legend class="sr-only">Connection mode</legend>
+      <label><input type="radio" name="mode" value="proxy"><span>Local proxy</span></label>
+      <label><input type="radio" name="mode" value="direct"><span>Direct browser</span></label>
+      <label><input type="radio" name="mode" value="demo"><span>Demo</span></label>
+    </fieldset>
+  </header>
+
+  <main>
+    <section class="status" aria-label="Connection">
+      <div class="status-line">
+        <span class="lamp" id="lamp" aria-hidden="true"></span>
+        <div role="status">
+          <p class="status-title" id="status-title">Starting…</p>
+          <p class="status-text" id="status-text"></p>
+        </div>
+        <div class="actions">
+          <button type="button" id="refresh" hidden>Refresh</button>
+          <button type="button" id="stop" hidden>Stop</button>
+          <button type="button" id="search" class="primary" hidden>Find camera</button>
+        </div>
+      </div>
+
+      <div id="banner" class="banner" role="alert" hidden></div>
+
+      <label class="demo-pick" id="demo-pick" hidden>Simulated camera
+        <select id="demo-profile"></select>
+      </label>
+
+      <details id="settings">
+        <summary>Connection settings</summary>
+        <form id="connect-form" autocomplete="off">
+          <label>Protocol
+            <select id="protocol"><option value="http">http</option><option value="https">https</option></select>
+          </label>
+          <label class="grow">Camera address
+            <input id="host" spellcheck="false" autocapitalize="off" placeholder="192.168.1.2 or the URL on the camera screen">
+          </label>
+          <label>Port
+            <input id="port" inputmode="numeric" size="6">
+          </label>
+          <label>User name
+            <input id="user" autocapitalize="off" spellcheck="false" placeholder="If enabled">
+          </label>
+          <label>Password
+            <input id="password" type="password" placeholder="If enabled">
+          </label>
+          <button type="submit" class="primary">Connect</button>
+          <p class="hint">Use the address shown on the camera. The user name and password stay in this tab’s memory and are never saved.</p>
+        </form>
+      </details>
+    </section>
+
+    <ol class="steps" id="steps">
+      <li><strong>On the camera,</strong> turn on Wi-Fi and Camera Control API (CCAPI). Many bodies need a one-time activation from Canon first.</li>
+      <li><strong>On this laptop,</strong> join the camera’s Wi-Fi network. Losing internet access is normal.</li>
+      <li><strong>Keep this page open.</strong> <span id="step-last">Details appear as soon as the camera answers.</span></li>
+    </ol>
+
+    <section id="details" aria-label="Camera details" hidden>
+      <div class="plate" id="plate">
+        <p class="sim" id="sim" hidden>Simulated data</p>
+        <h2 id="model"></h2>
+        <dl id="identity"></dl>
+      </div>
+      <dl class="readings" id="readings"></dl>
+    </section>
+
+    <section aria-labelledby="shutter-h">
+      <div class="heading">
+        <h2 id="shutter-h">Shutter count</h2>
+        <span class="badge">Model-dependent / Best-effort</span>
+      </div>
+      <p id="shutter-result" class="shutter-result">Not read yet</p>
+      <p class="muted">Canon’s Wi-Fi API varies by body, and we found no public documentation of a shutter-count field. This page shows a number only if your camera sends one. It never estimates.</p>
+
+      <label class="drop" id="drop">
+        <input type="file" id="file" class="sr-only" accept=".cr3,.cr2,.jpg,.jpeg,.tif,.tiff,image/jpeg">
+        <span><strong>Check a photo file</strong> Drop a CR3, CR2 or JPG here, or click to choose. It stays on this computer.</span>
+      </label>
+      <div id="file-result" aria-live="polite"></div>
+    </section>
+
+    <section id="raw" aria-labelledby="raw-h" hidden>
+      <div class="heading">
+        <h2 id="raw-h">Raw data</h2>
+        <div class="actions">
+          <button type="button" id="copy">Copy JSON</button>
+          <button type="button" id="download">Download JSON</button>
+        </div>
+      </div>
+      <label class="check"><input type="checkbox" id="redact" checked> Hide serial number, GUID and MAC address</label>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th scope="col">Endpoint</th><th scope="col">Result</th><th scope="col">Path</th></tr></thead>
+          <tbody id="endpoints"></tbody>
+        </table>
+      </div>
+      <label class="raw-pick">Show response
+        <select id="raw-select"></select>
+      </label>
+      <pre id="json" tabindex="0" aria-label="Raw JSON"></pre>
+    </section>
+  </main>
+
+  <footer>Independent open-source tool, not affiliated with Canon. <a href="https://github.com/thisizlefthanded/Canon-Camera-Details-Wifi">Source and setup guide</a></footer>
+
+  <script src="lib/ccapi.js"></script>
+  <script src="lib/demo.js"></script>
+  <script src="lib/file-metadata.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
