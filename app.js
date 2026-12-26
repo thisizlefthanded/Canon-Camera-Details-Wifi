@@ -15,6 +15,7 @@
   const WATCH_EVERY_MS = 10000;
   const DIRECT_TIMEOUT_MS = 8000;
   const PROXY_TIMEOUT_MS = 20000;
+  const PAIRING_TIMEOUT_MS = 60000; // leaves time to press OK on the camera
   const FILE_READ_LIMIT = 32 * 1024 * 1024; // metadata sits near the start of the file
 
   // Only the address is remembered, never credentials or trusted certificates.
@@ -177,6 +178,15 @@
           state.base?.startsWith('https:') && 'For https, open the camera’s address in a new tab and accept its certificate, then try again.',
           REACH_TIPS[0],
         ] };
+      case 'PAIRING_NEEDED':
+      case 'PAIRING_REFUSED':
+      case 'PTP_CLOSED':
+      case 'PTP_BAD_REPLY':
+        return { title: error.message, tips: [
+          error.hint,
+          'Close EOS Utility and the Camera Connect phone app, because either can take the connection.',
+          'Then press Find camera. Keep the camera awake on its connection screen.',
+        ] };
       case 'PROXY_DOWN':
         return { title: 'The local proxy stopped', tips: ['Start it again with "node server.js", then reload this page.'] };
       case 'BAD_TARGET':
@@ -231,9 +241,7 @@
       return { code: 'NOT_CCAPI', message: 'The device did not answer like a Canon camera.' };
     }
 
-    state.details = details;
-    renderDetails(details);
-    showBanner(null);
+    showDetails(details);
     const failed = details.endpoints.filter((e) => e.state === 'error' || e.state === 'malformed').length;
     const note = failed ? ` ${failed} ${failed === 1 ? 'reading' : 'readings'} failed; see Raw data.` : '';
     if (state.mode === 'demo') {
@@ -248,6 +256,54 @@
     return null;
   }
 
+  function showDetails(details) {
+    state.details = details;
+    renderDetails(details);
+    showBanner(null);
+  }
+
+  /** EOS Utility and DLNA are read whole by the proxy, because browsers cannot speak them. */
+  async function readThroughProxy(path) {
+    try {
+      const res = await fetch(path, { headers: { 'X-CCD-Proxy': '1' }, cache: 'no-store', signal: AbortSignal.timeout(PAIRING_TIMEOUT_MS) });
+      const body = await res.json();
+      return res.ok ? body : { error: body.error };
+    } catch (err) {
+      return { error: err.name === 'TimeoutError'
+        ? { code: 'TIMEOUT', message: 'The camera did not answer in time.' }
+        : { code: 'PROXY_DOWN', message: 'The local proxy is not running.' } };
+    }
+  }
+
+  function showProxyRead(details, address) {
+    state.base = null; // nothing to poll: Refresh searches again, so a change of camera mode is noticed
+    showDetails(details);
+    const mode = details.source === 'dlna' ? 'DLNA' : 'EOS Utility';
+    setStatus('ok', 'Camera details read', `${address} in ${mode} mode. Press Refresh to read again.`);
+    setButtons({ refresh: true });
+  }
+
+  /** Returns true if handled (read, or stopped with an explanation). A null host lets the proxy choose. */
+  async function tryEosUtility(run, host) {
+    const { details, error, host: found } = await readThroughProxy('/api/eos' + (host ? '?' + new URLSearchParams({ host }) : ''));
+    if (run !== state.run) return true;
+    if (details) showProxyRead(details, found);
+    else if (error) stopWith(error);
+    return Boolean(details || error);
+  }
+
+  async function tryDlna(run, cameras) {
+    for (const camera of cameras) {
+      const { details } = await readThroughProxy('/api/dlna?' + new URLSearchParams({ location: camera.location }));
+      if (run !== state.run) return true;
+      if (details) {
+        showProxyRead(details, camera.host);
+        return true;
+      }
+    }
+    return false;
+  }
+
   function stopWith(error) {
     setStatus('bad', 'Not connected', state.base || '');
     showBanner(error);
@@ -260,7 +316,14 @@
     showBanner(null);
     setButtons({ stop: true });
     const error = await readCamera(base, run, transport(base));
-    if (error && run === state.run) stopWith(error);
+    if (!error || run !== state.run) return;
+    // Nothing on the CCAPI port: the camera at this address may be in EOS Utility mode instead.
+    const host = new URL(base).hostname;
+    if (state.mode === 'proxy' && ['CONN_REFUSED', 'TIMEOUT', 'NETWORK'].includes(error.code) && /^[\d.]+$/.test(host)) {
+      setStatus('busy', 'Trying EOS Utility mode', 'If the camera shows “Canon Camera Details”, press OK on it.');
+      if (await tryEosUtility(run, host)) return;
+    }
+    stopWith(error);
   }
 
   /** Proxy mode: keep looking until a camera answers. */
@@ -269,8 +332,8 @@
     showBanner(null);
     setButtons({ stop: true });
     while (run === state.run) {
-      setStatus('busy', 'Looking for your camera', 'Join the camera’s Wi-Fi on this laptop. This page connects by itself.');
-      const { cameras, error } = await discover();
+      setStatus('busy', 'Looking for your camera', 'Put the camera and this laptop on the same Wi-Fi. If the camera shows “Canon Camera Details”, press OK on it.');
+      const { cameras, dlna = [], error } = await discover();
       if (run !== state.run) return;
       if (error) return stopWith(error);
 
@@ -288,6 +351,8 @@
         fillForm(blocked.base);
         return stopWith(blocked.problem);
       }
+      if (await tryEosUtility(run)) return;
+      if (await tryDlna(run, dlna)) return;
       await sleep(SEARCH_PAUSE_MS);
       while (document.hidden && run === state.run) await sleep(500); // don't poll from a background tab
     }
@@ -302,7 +367,7 @@
       if (!res.ok) return { cameras: [], error: body.error };
       const found = body.cameras.map((camera) => camera.baseUrl);
       // An address the user typed earlier is worth retrying first.
-      return { cameras: [...new Set([state.manualBase, ...found].filter(Boolean))] };
+      return { cameras: [...new Set([state.manualBase, ...found].filter(Boolean))], dlna: body.dlna };
     } catch (err) {
       if (err.name === 'TimeoutError') return { cameras: [] };
       return { cameras: [], error: { code: 'PROXY_DOWN', message: 'The local proxy is not running.' } };
@@ -431,7 +496,8 @@
     identity.replaceChildren();
     addField(identity, 'Serial number', d.fields.serial);
     addField(identity, 'Firmware', d.fields.firmware);
-    addField(identity, 'API versions', d.versions.join(', '));
+    addField(identity, 'Read through', d.source === 'dlna' ? 'DLNA and newest photo'
+      : d.source === 'eos-utility' ? 'EOS Utility (PTP/IP)' : `CCAPI ${d.versions.join(', ')}`);
 
     const readings = $('readings');
     readings.replaceChildren();
@@ -453,14 +519,16 @@
     addField(readings, 'MAC address', d.fields.mac);
     addField(readings, 'GUID', d.fields.guid);
 
-    renderShutter(d.shutter);
+    $('notes').replaceChildren(...(d.notes || []).map((text) => el('p', { textContent: text })));
+
+    renderShutter(d);
     renderRaw(d);
   }
 
-  function renderShutter(shutter) {
+  function renderShutter({ shutter, source }) {
     $('shutter-result').textContent = shutter.state === 'candidate'
       ? shutter.candidates.map((c) => `${c.value} (unverified, from “${c.field}” in ${c.path})`).join('; ')
-      : 'Not reported by this camera over Wi-Fi';
+      : source === 'dlna' ? 'Not available in DLNA mode' : 'Not reported by this camera over Wi-Fi';
   }
 
   const STATE_LABELS = { ok: 'Read', unsupported: 'Not offered', error: 'Failed', malformed: 'Unexpected reply' };
@@ -553,7 +621,7 @@
 
   $('connect-form').addEventListener('submit', (event) => { event.preventDefault(); connectFromForm(); });
   $('search').addEventListener('click', () => (state.mode === 'proxy' ? autoSearch() : connectFromForm()));
-  $('refresh').addEventListener('click', () => connectTo(state.base));
+  $('refresh').addEventListener('click', () => (state.base ? connectTo(state.base) : autoSearch()));
   $('stop').addEventListener('click', stop);
   $('demo-profile').addEventListener('change', runDemo);
   $('raw-select').addEventListener('change', showJson);

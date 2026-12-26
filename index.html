@@ -66,8 +66,8 @@
     </section>
 
     <ol class="steps" id="steps">
-      <li><strong>On the camera,</strong> turn on Wi-Fi and Camera Control API (CCAPI). Many bodies need a one-time activation from Canon first.</li>
-      <li><strong>On this laptop,</strong> join the camera’s Wi-Fi network. Losing internet access is normal.</li>
+      <li><strong>On the camera,</strong> turn on Wi-Fi and choose Camera Control API if the menu has it. Otherwise choose EOS Utility (Remote control) and register a new device.</li>
+      <li><strong>On this laptop,</strong> use the same Wi-Fi as the camera, or join the camera’s own network. Losing internet access there is normal.</li>
       <li><strong>Keep this page open.</strong> <span id="step-last">Details appear as soon as the camera answers.</span></li>
     </ol>
 
@@ -78,6 +78,7 @@
         <dl id="identity"></dl>
       </div>
       <dl class="readings" id="readings"></dl>
+      <div class="notes muted" id="notes"></div>
     </section>
 
     <section aria-labelledby="shutter-h">
@@ -86,7 +87,7 @@
         <span class="badge">Model-dependent / Best-effort</span>
       </div>
       <p id="shutter-result" class="shutter-result">Not read yet</p>
-      <p class="muted">Canon’s Wi-Fi API varies by body, and we found no public documentation of a shutter-count field. This page shows a number only if your camera sends one. It never estimates.</p>
+      <p class="muted">Support varies by body and connection. We found no documented count in Camera Control API; EOS Utility mode has a counter on some bodies. This page shows a number only if your camera sends one, marked unverified. It never estimates.</p>
 
       <label class="drop" id="drop">
         <input type="file" id="file" class="sr-only" accept=".cr3,.cr2,.jpg,.jpeg,.tif,.tiff,image/jpeg">

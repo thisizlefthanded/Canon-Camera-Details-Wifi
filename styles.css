@@ -110,6 +110,8 @@ form input { width: 100%; }
 dt { font-size: .875rem; color: var(--muted); }
 dd { margin: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .readings { margin: 0; background: var(--surface); border: 1px solid var(--line); border-top: 0; border-radius: 0 0 10px 10px; padding: 20px 28px; display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 20px 24px; }
+.notes { display: grid; gap: 6px; padding-top: 14px; }
+.notes:empty { display: none; }
 .absent { color: var(--muted); }
 .plate .absent { color: var(--plate-muted); }
 .stale .plate, .stale .readings { opacity: .6; }
