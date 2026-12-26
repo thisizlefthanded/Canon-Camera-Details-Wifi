@@ -5,7 +5,7 @@
 | Model | Firmware | Mode | Model name | Serial number | Lens | Battery | Shutter count | Tester / date |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | EOS 760D (Rebel T6s) | 1.0.0 | DLNA | works | works, from newest photo | works, from newest photo | not offered | not offered | LEFTY, 2026-12-26 |
-| EOS 760D (Rebel T6s) | 1.0.0 | EOS Utility | untested | untested | untested | untested | untested | Port 15740 opened, but pairing has not succeeded yet |
+| EOS 760D (Rebel T6s) | 1.0.0 | EOS Utility | works | not checked | works | works | not reported: the camera rejects property `0xD1AC` with error `0x2002` | LEFTY, 2026-12-26 |
 
 **No camera has been tested in CCAPI mode yet.** The CCAPI matrix below lists bodies that other sources associate with CCAPI. A listing is not a test result, and a missing body is not proof that it lacks CCAPI.
 
@@ -106,6 +106,7 @@ Failures and partial results are as useful as successes.
 ## Shutter count notes
 
 - We found no publicly documented CCAPI endpoint that returns a shutter count.
+- In EOS Utility mode, the EOS 760D sends 106 other properties but no shutter counter. A libgphoto2 maintainer reports that the EOS 750D [does not export one either](https://github.com/gphoto/libgphoto2/issues/270).
 - Users on Canon's forums report that results differ by body and by the tool used to read them ([example thread](https://community.usa.canon.com/t5/EOS-DSLR-Mirrorless-Cameras/Finding-shutter-count-for-EOS-R-and-EOS-R10/m-p/509948)). Treat any single figure with caution.
 - Do not infer a count from file numbers. Numbering can be reset, rolls over, and can continue from files already on a card.
 - The number of files on a card is not a shutter count either.

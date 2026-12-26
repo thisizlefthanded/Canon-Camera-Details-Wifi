@@ -17,7 +17,7 @@ const END = Buffer.concat([u32(8), u32(0)]);
 const DEVICE_INFO = Buffer.concat([
   u16(100), u32(0xb), u16(100), text(''), u16(0),
   u32(1), u16(0x1001), u32(0), u32(0), u32(0), u32(0),
-  text('Simulated'), text('DEMO EOS (simulated)'), text('0.0.0-demo'), text('DEMO-000000'),
+  text('Simulated'), text('DEMO EOS (simulated)'), text('3-0.0.0'), text('DEMO-000000'),
 ]);
 
 /** options: { port, silent, refuse, shutter }. Resolves to { port, operations, close }. */

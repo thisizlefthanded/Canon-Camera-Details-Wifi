@@ -4,7 +4,7 @@
  * Reads camera details over PTP/IP (TCP 15740), the protocol behind Canon's "EOS Utility" Wi-Fi mode.
  * Codes and layouts were checked against libgphoto2 (camlibs/ptp2: ptp.h, ptpip.c, ptp-pack.c).
  *
- * Tested against a simulated camera only. Pairing with a real body is not yet confirmed.
+ * Confirmed on an EOS 760D (firmware 1.0.0). That body reports no shutter counter.
  */
 
 const crypto = require('node:crypto');
@@ -269,7 +269,9 @@ function buildDetails(info, { properties, failed }) {
   const shutter = propNumber(properties, PROP.ShutterCounter, 4);
   const serial = propText(properties, PROP.Serial) || info.serial;
 
-  Object.assign(details.fields, { model: info.model, manufacturer: info.manufacturer, firmware: info.version, serial });
+  // Seen on an EOS 760D: "3-1.0.0" for firmware 1.0.0. The unedited text stays in the raw data.
+  const firmware = info.version && info.version.replace(/^\d+-(?=\d+\.\d+\.\d+$)/, '');
+  Object.assign(details.fields, { model: info.model, manufacturer: info.manufacturer, firmware, serial });
   if (battery !== null) {
     details.batteries.push({ name: null, kind: null, level: BATTERY_LEVEL[battery] || `unknown (code ${battery})`, quality: null });
   }

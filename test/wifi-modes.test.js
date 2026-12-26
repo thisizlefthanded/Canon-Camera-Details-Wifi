@@ -29,6 +29,7 @@ test('reads details and an unverified shutter count over PTP/IP', async () => {
   await camera.close();
   assert.equal(details.fields.model, 'DEMO EOS (simulated)');
   assert.equal(details.fields.serial, 'DEMO-000000');
+  assert.equal(details.fields.firmware, '0.0.0');
   assert.equal(details.batteries[0].level, '75');
   assert.equal(details.lens.name, 'DEMO 50mm lens (simulated)');
   assert.equal(details.shutter.state, 'candidate');

@@ -8,7 +8,7 @@ A small local web app that connects a laptop to a Canon camera over Wi-Fi and sh
 
 It is a static page plus an optional Node.js proxy. There are no npm dependencies and no build step.
 
-> **Status:** DLNA mode is confirmed on one real camera, an EOS 760D. CCAPI and EOS Utility modes have only been tested against simulated cameras. If you try it with a camera, please [send a compatibility report](#contributing-a-compatibility-report).
+> **Status:** DLNA and EOS Utility modes are confirmed on one real camera, an EOS 760D. CCAPI mode has only been tested against simulated cameras. If you try it with a camera, please [send a compatibility report](#contributing-a-compatibility-report).
 
 ## What it does
 
@@ -96,7 +96,7 @@ In Direct mode, the browser decides. You may need to open the camera URL in a ta
 
 ## Shutter count
 
-**Model-dependent, best effort.** We found no publicly documented CCAPI endpoint for shutter count, and DLNA mode has none. In EOS Utility mode the app asks for Canon property `0xD1AC`, which [libgphoto2](https://github.com/gphoto/libgphoto2) names `ShutterCounter`. Not every body answers, and we have not yet checked a value against a real camera.
+**Model-dependent, best effort.** We found no publicly documented CCAPI endpoint for shutter count, and DLNA mode has none. In EOS Utility mode the app asks for Canon property `0xD1AC`, which [libgphoto2](https://github.com/gphoto/libgphoto2) names `ShutterCounter`. Many bodies do not offer it: our EOS 760D answered with an error, and a [libgphoto2 maintainer reports](https://github.com/gphoto/libgphoto2/issues/270) the same for the EOS 750D. We have not yet checked a value against a real camera.
 
 The app searches the camera's responses for fields that look like a shutter counter. A match is shown as an unverified candidate, with its source. The app never estimates a count from file numbers, which can reset or roll over, or from the number of files on a card.
 
