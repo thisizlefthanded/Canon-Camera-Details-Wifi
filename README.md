@@ -14,6 +14,7 @@ It is a static page plus an optional Node.js proxy. There are no npm dependencie
 
 - Finds the camera and reads its details automatically once both are on the same Wi-Fi (Local proxy mode). For CCAPI on a port other than 8080, or over HTTPS, enter the address once and the app remembers it.
 - Shows the details the camera returns and marks endpoints it does not support.
+- Tells you when newer body or lens firmware is known. See [Firmware notices](#firmware-notices).
 - Shows the raw JSON, with copy and download buttons.
 - Reads standard metadata from a JPG, CR3, CR2 or TIFF file in your browser.
 - Runs in Demo mode without a camera.
@@ -101,6 +102,12 @@ The app searches the camera's responses for fields that look like a shutter coun
 
 More detail: [shutter count notes](docs/compatibility.md#shutter-count-notes).
 
+## Firmware notices
+
+The app compares the camera's firmware with a small list in `lib/firmware.js`. The list is checked by hand and dated, because Canon has no public lookup service and a laptop on the camera's Wi-Fi has no internet. It currently covers the EOS 760D and its 18-55mm kit lens. Other models show "not checked", never "up to date". The installed lens version cannot be read.
+
+To add a model, include a link to Canon's page and the date you checked it. The app never downloads or installs firmware.
+
 ## File inspection
 
 Drop in a JPG, CR3, CR2 or TIFF file to read standard Exif tags such as model, lens, body serial number and exposure. The file is read in your browser and is **never uploaded**, not even to the local proxy.
@@ -182,6 +189,7 @@ index.html, styles.css, app.js   User interface
 lib/ccapi.js                     CCAPI requests and response parsing
 lib/demo.js                      Demo mode responses
 lib/file-metadata.js             Exif and CR3 parsing
+lib/firmware.js                  Newest known firmware, with sources
 server.js                        Static file server, CCAPI proxy and discovery
 proxy/                           EOS Utility (PTP/IP) and DLNA readers
 dev/                             Mock cameras for development

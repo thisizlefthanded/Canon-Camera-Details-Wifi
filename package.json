@@ -13,6 +13,6 @@
     "start": "node server.js",
     "mock": "node dev/mock-camera.js",
     "mock:eos": "node dev/mock-eos-utility.js",
-    "test": "node --test test/server.test.js test/lib.test.js test/wifi-modes.test.js"
+    "test": "node --test test/server.test.js test/lib.test.js test/wifi-modes.test.js test/firmware.test.js"
   }
 }

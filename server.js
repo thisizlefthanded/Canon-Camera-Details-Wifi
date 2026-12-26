@@ -37,6 +37,7 @@ const STATIC_FILES = new Map([
   ['/app.js', 'app.js'],
   ['/lib/ccapi.js', 'lib/ccapi.js'],
   ['/lib/demo.js', 'lib/demo.js'],
+  ['/lib/firmware.js', 'lib/firmware.js'],
   ['/lib/file-metadata.js', 'lib/file-metadata.js'],
 ]);
 

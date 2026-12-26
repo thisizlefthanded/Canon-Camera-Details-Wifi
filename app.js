@@ -8,7 +8,7 @@
 (function () {
   'use strict';
 
-  const { ccapi, demo, fileMetadata } = globalThis.CCD;
+  const { ccapi, demo, fileMetadata, firmware } = globalThis.CCD;
   const $ = (id) => document.getElementById(id);
 
   const SEARCH_PAUSE_MS = 3000;
@@ -521,8 +521,42 @@
 
     $('notes').replaceChildren(...(d.notes || []).map((text) => el('p', { textContent: text })));
 
+    renderFirmware(d);
     renderShutter(d);
     renderRaw(d);
+  }
+
+  function renderFirmware({ fields, lens, source }) {
+    const box = $('firmware');
+    box.replaceChildren();
+    if (state.mode === 'demo') return; // simulated versions mean nothing
+    const add = (title, text, url, isUpdate) => box.append(el('div', { className: isUpdate ? 'update' : '' },
+      el('strong', { textContent: title }),
+      el('p', {}, text + ' ', el('a', { href: url, target: '_blank', rel: 'noopener noreferrer', textContent: 'Canon support page' }))));
+
+    if (fields.model) {
+      const body = firmware.checkBody(fields.model, fields.firmware);
+      const fromPhoto = source === 'dlna' ? ' The installed version was read from your newest photo, so take a new photo after updating.' : '';
+      if (body.state === 'update') {
+        add(`Camera firmware update available: ${body.latest}`, `Installed: ${body.installed}. Released ${body.released}. ${body.about}${fromPhoto}`, body.url, true);
+      } else if (body.state === 'current') {
+        add('No newer camera firmware known', `Installed: ${body.installed}. Newest found on ${body.checked}: ${body.latest}.`, body.url);
+      } else if (body.state === 'unread') {
+        add(`Newest known camera firmware: ${body.latest}`, 'The installed version could not be read. Compare it with the camera menu.', body.url);
+      } else {
+        add('Camera firmware not checked', 'This model is not in the app’s firmware list yet.', body.url);
+      }
+    }
+    if (lens && lens.name) {
+      const found = firmware.checkLens(lens.name);
+      if (found.state === 'listed') {
+        add(`Newest known lens firmware: ${found.latest}`, 'The app cannot read the installed lens version. Compare it with the camera menu.', found.url);
+      } else if (found.state === 'none-found') {
+        add('No lens firmware update found', `${lens.name}, checked ${found.checked}.`, found.url);
+      } else {
+        add('Lens firmware not checked', `${lens.name} is not in the app’s firmware list yet.`, found.url);
+      }
+    }
   }
 
   function renderShutter({ shutter, source }) {
