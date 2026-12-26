@@ -1,0 +1,19 @@
+node_modules/
+*.log
+.env
+.env.*
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Certificates and keys (the HTTPS mock camera, or your own)
+*.pem
+*.key
+*.crt
+
+# Camera files can contain serial numbers, names and GPS positions
+*.cr2
+*.cr3
+*.CR2
+*.CR3

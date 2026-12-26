@@ -1,0 +1,17 @@
+{
+  "name": "canon-camera-details-wifi",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Read a Canon camera's technical details over Wi-Fi through CCAPI, with an optional local proxy.",
+  "license": "MIT",
+  "author": "LEFTY",
+  "main": "server.js",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "mock": "node dev/mock-camera.js",
+    "test": "node --test test/server.test.js test/lib.test.js"
+  }
+}
