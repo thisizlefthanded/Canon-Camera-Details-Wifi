@@ -1,6 +1,13 @@
 # Compatibility
 
-**No camera has been tested with this app yet.** The matrix lists bodies that other sources associate with CCAPI. A listing is not a test result, and a missing body is not proof that it lacks CCAPI.
+## Tested cameras
+
+| Model | Firmware | Mode | Model name | Serial number | Lens | Battery | Shutter count | Tester / date |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| EOS 760D (Rebel T6s) | 1.0.0 | DLNA | works | works, from newest photo | works, from newest photo | not offered | not offered | LEFTY, 2026-12-26 |
+| EOS 760D (Rebel T6s) | 1.0.0 | EOS Utility | untested | untested | untested | untested | untested | Port 15740 opened, but pairing has not succeeded yet |
+
+**No camera has been tested in CCAPI mode yet.** The CCAPI matrix below lists bodies that other sources associate with CCAPI. A listing is not a test result, and a missing body is not proof that it lacks CCAPI.
 
 ## Status legend
 
@@ -14,7 +21,7 @@
 | candidate | Shutter count only: a possible field was found but not confirmed |
 | verified | Shutter count only: the value rose by the expected amount after a known number of shots, and the report shows how |
 
-## Matrix
+## CCAPI matrix
 
 | Model | CCAPI listed by | Activation | Firmware tested | Connection | Device info | Battery | Lens | Shutter count | Tester / date |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |

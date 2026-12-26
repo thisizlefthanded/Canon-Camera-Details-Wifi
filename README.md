@@ -1,14 +1,18 @@
 # Canon-Camera-Details-Wifi
 
-A small local web app that connects a laptop to a Canon camera over Wi-Fi and shows what the camera reports about itself: model, firmware, serial number, battery, lens and storage. It uses Canon's Camera Control API (CCAPI), an HTTP/JSON interface built into some Canon bodies.
+A small local web app that connects a laptop to a Canon camera over Wi-Fi and shows what the camera reports about itself: model, firmware, serial number, battery, lens and storage. It uses whichever of these the camera offers:
+
+- **CCAPI** (Camera Control API), an HTTP/JSON interface on newer bodies
+- **EOS Utility mode** (PTP/IP), the remote control option on many Wi-Fi bodies
+- **DLNA mode**, the "view on TV" option, which needs no pairing
 
 It is a static page plus an optional Node.js proxy. There are no npm dependencies and no build step.
 
-> **Status:** not yet verified on real camera hardware. Development uses a built-in demo and a mock camera. If you try it with a camera, please [send a compatibility report](#contributing-a-compatibility-report).
+> **Status:** DLNA mode is confirmed on one real camera, an EOS 760D. CCAPI and EOS Utility modes have only been tested against simulated cameras. If you try it with a camera, please [send a compatibility report](#contributing-a-compatibility-report).
 
 ## What it does
 
-- Finds the camera and reads its details automatically once your laptop is on the camera's Wi-Fi (Local proxy mode, camera on HTTP port 8080). For other ports or HTTPS, enter the address once and the app remembers it.
+- Finds the camera and reads its details automatically once both are on the same Wi-Fi (Local proxy mode). For CCAPI on a port other than 8080, or over HTTPS, enter the address once and the app remembers it.
 - Shows the details the camera returns and marks endpoints it does not support.
 - Shows the raw JSON, with copy and download buttons.
 - Reads standard metadata from a JPG, CR3, CR2 or TIFF file in your browser.
@@ -17,8 +21,8 @@ It is a static page plus an optional Node.js proxy. There are no npm dependencie
 ## What it does not do
 
 - Guarantee a shutter count. See [Shutter count](#shutter-count).
-- Take pictures, change settings or update firmware. It only sends read (GET) requests.
-- Activate CCAPI on your camera, or work with bodies that lack CCAPI.
+- Take pictures, change settings or update firmware. See [Proxy security](#proxy-security).
+- Activate CCAPI on your camera.
 
 ## Quick start
 
@@ -33,6 +37,20 @@ node server.js
 Open <http://127.0.0.1:5178> and try **Demo** mode first. To use another port, set the `PORT` environment variable.
 
 ## Connect to a camera
+
+### Which camera mode to use
+
+| Camera mode | Pairing | What you can get |
+| --- | --- | --- |
+| Camera Control API (CCAPI) | Some bodies need a one-time activation | Model, serial number, firmware, battery, lens, storage |
+| EOS Utility (Remote control) | Approve "Canon Camera Details" on the camera | Model, serial number, firmware, battery, lens, and a shutter counter on some bodies |
+| DLNA (TV icon) | None | Model, plus serial number, firmware and lens from the newest JPEG on the card |
+
+**EOS Utility:** register a *new* device on the camera. A saved connection looks for the computer it was paired with and shows "Connection target not found". Close EOS Utility and the Camera Connect app first. If the camera is not found, enter its IP address under **Connection settings**.
+
+**DLNA:** leave the camera on its DLNA screen. The app finds it by itself. The photo values date from when that photo was taken.
+
+### CCAPI
 
 Clone the repository before you start: your laptop usually loses internet access while it is on the camera's Wi-Fi.
 
@@ -77,7 +95,7 @@ In Direct mode, the browser decides. You may need to open the camera URL in a ta
 
 ## Shutter count
 
-**Model-dependent, best effort.** We found no publicly documented CCAPI endpoint for shutter count, so for most cameras expect "not reported".
+**Model-dependent, best effort.** We found no publicly documented CCAPI endpoint for shutter count, and DLNA mode has none. In EOS Utility mode the app asks for Canon property `0xD1AC`, which [libgphoto2](https://github.com/gphoto/libgphoto2) names `ShutterCounter`. Not every body answers, and we have not yet checked a value against a real camera.
 
 The app searches the camera's responses for fields that look like a shutter counter. A match is shown as an unverified candidate, with its source. The app never estimates a count from file numbers, which can reset or roll over, or from the number of files on a card.
 
@@ -99,8 +117,10 @@ The proxy exists only to pass read requests from this app to your camera.
 
 - It listens on `127.0.0.1` only, so other devices cannot reach it.
 - It checks the `Host` and `Origin` headers and requires a custom header, so other websites cannot use it.
-- It connects only to private, link-local or loopback addresses, and only to `/ccapi` paths.
-- It sends only GET requests, does not follow redirects, and limits response size.
+- It connects only to private, link-local or loopback addresses, does not follow redirects, and limits response size.
+- **CCAPI:** GET requests to `/ccapi` paths only.
+- **DLNA:** reads the camera's description and card listing, then the first 256 KB of one photo. Listing is a UPnP `Browse` call, which is a read even though it is sent as a POST.
+- **EOS Utility:** a fixed list of seven operations, in `proxy/eos-utility.js`. None can capture, delete, format or change a setting. The camera is put in remote mode while it is read, then switched back.
 - It does not log credentials.
 
 If the camera uses plain HTTP, traffic between laptop and camera is not encrypted beyond the Wi-Fi network's own protection. Other programs running on your laptop can also reach the proxy.
@@ -111,9 +131,11 @@ If the camera uses plain HTTP, traffic between laptop and camera is not encrypte
 | --- | --- |
 | `GET /api/health` | App name and version |
 | `GET /api/discover` | Look for cameras using SSDP and a few likely addresses. It does not scan the subnet |
-| `GET /api/camera?target=<origin>&path=/ccapi/...` | Forward one read request to the camera |
+| `GET /api/camera?target=<origin>&path=/ccapi/...` | Forward one CCAPI read request to the camera |
+| `GET /api/eos?host=<ip>` | Read a camera in EOS Utility mode. Without `host`, tries addresses already seen and a few likely ones |
+| `GET /api/dlna?location=<url>` | Read a camera in DLNA mode, using the address from `/api/discover` |
 
-`/api/discover` and `/api/camera` require the header `X-CCD-Proxy: 1`. For `/api/camera`, these headers are optional:
+All except `/api/health` require the header `X-CCD-Proxy: 1`. For `/api/camera`, these headers are optional:
 
 - `X-Camera-User` and `X-Camera-Password`, each URI-encoded
 - `X-Camera-Cert-Pin`, a SHA-256 fingerprint in the form `AA:BB:...`
@@ -143,6 +165,8 @@ Then connect to `http://127.0.0.1:8090`. Pass flags after `--`, for example `npm
 | `--cors` | Allow cross-origin requests, to test Direct mode |
 | `--port=<number>` | Use another port |
 
+For EOS Utility mode, run `npm run mock:eos` and connect to `127.0.0.1` with port `9`. Nothing answers there, so the app falls back to EOS Utility.
+
 ### Tests
 
 ```sh
@@ -158,8 +182,9 @@ index.html, styles.css, app.js   User interface
 lib/ccapi.js                     CCAPI requests and response parsing
 lib/demo.js                      Demo mode responses
 lib/file-metadata.js             Exif and CR3 parsing
-server.js                        Static file server and local proxy
-dev/mock-camera.js               Mock camera for development
+server.js                        Static file server, CCAPI proxy and discovery
+proxy/                           EOS Utility (PTP/IP) and DLNA readers
+dev/                             Mock cameras for development
 test/                            Tests
 docs/compatibility.md            Compatibility matrix and report template
 ```
